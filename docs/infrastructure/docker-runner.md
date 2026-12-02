@@ -21,7 +21,9 @@ Los volúmenes nuevos del runner no reemplazan `agua-stage2-verificacion_mysql_d
 
 Docker Desktop debe usar contenedores Linux. Se verificó una lectura real de un archivo del volumen mediante un bind a su Mountpoint desde otro contenedor; resultado `daemon-path-ok`.
 
-La extracción del release se ejecuta con umask077 para proteger el Compose resuelto.
+El proceso de despliegue usa umask077 para proteger el Compose resuelto y su estado.
+Solo la extracción del código versionado usa un subshell con umask022: los scripts
+copiados por los Dockerfiles deben poder leerse por usuarios de ejecución sin root.
 `prepare-nginx-config.py` establece permisos0755 en los directorios y0644 en los
 archivos del árbol versionado Nginx antes de recrear servicios: el usuario nginx
 puede leerlos mediante los montajes. Los archivos privados permanecen fuera de

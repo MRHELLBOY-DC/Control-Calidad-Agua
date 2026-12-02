@@ -117,6 +117,11 @@ class DeploymentFailures(unittest.TestCase):
             result = subprocess.run(['bash',str(scripts/'deploy.sh')],cwd=repo,env=env,text=True,capture_output=True)
             self.assertNotEqual(result.returncode,0,result.stdout+result.stderr)
             operations = [json.loads(line) for line in calls.read_text().splitlines()] if calls.exists() else []
+            if name != 'ci-fail':
+                extracted = deploy/'releases'/sha
+                self.assertEqual((extracted/'infrastructure/scripts/deploy.sh').stat().st_mode & 0o777,0o644)
+                self.assertEqual((extracted/'infrastructure/scripts').stat().st_mode & 0o777,0o755)
+                self.assertEqual((extracted/'compose.runtime.json').stat().st_mode & 0o777,0o600)
             updates = [op for op in operations if op[0]=='compose' and 'up' in op]
             if name in ('ci-fail','build-fail'):
                 self.assertEqual(updates,[],result.stdout+result.stderr)

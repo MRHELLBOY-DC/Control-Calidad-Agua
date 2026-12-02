@@ -28,7 +28,9 @@ key_public=$(openssl pkey -in "$DEPLOY_PRIVATE/server/aquacontrol.key" -pubout -
 release="$DEPLOY_ROOT/releases/$DEPLOY_SHA"
 [[ ! -e $release ]] || fail 'Release ya existe: investigar estado anterior; no sobrescribirlo.'
 mkdir -p "$release"
-git archive "$DEPLOY_SHA" | tar -x -C "$release"
+# Código versionado: legible también para usuarios sin root de las imágenes.
+# El umask077 exterior sigue protegiendo estado y Compose con secretos resueltos.
+git archive "$DEPLOY_SHA" | (umask 022; tar --no-same-permissions --no-same-owner -x -C "$release")
 python3 "$here/prepare-nginx-config.py" "$release/infrastructure/nginx"
 export DEPLOY_MOUNT=$(docker volume inspect "${DEPLOY_VOLUME:-aquacontrol-deploy}" -f '{{.Mountpoint}}')
 export PRIVATE_MOUNT=$(docker volume inspect "${PRIVATE_VOLUME:-aquacontrol-deploy-private}" -f '{{.Mountpoint}}')
