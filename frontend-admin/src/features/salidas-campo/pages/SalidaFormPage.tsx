@@ -143,6 +143,16 @@ export default function SalidaFormPage() {
         <LoadingSpinner />
       ) : q.isError ? (
         <ErrorState error={q.error} />
+      ) : id && q.data && ["FINALIZADA", "CANCELADA"].includes(q.data.estado) ? (
+        <div className="panel">
+          <p className="notice">
+            Esta salida está cerrada y no puede editarse. Para programar otra
+            actividad, crea una nueva salida de campo.
+          </p>
+          <Button variant="outline" asChild>
+            <Link to={"/salidas-campo/" + id}>Volver al detalle</Link>
+          </Button>
+        </div>
       ) : (
         <Form key={id || "nueva"} item={q.data || null} />
       )}

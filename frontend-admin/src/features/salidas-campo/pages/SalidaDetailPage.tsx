@@ -63,7 +63,8 @@ export default function SalidaDetailPage() {
   if (q.isPending) return <LoadingSpinner />;
   if (q.isError) return <ErrorState error={q.error} />;
   const s = q.data,
-    locked = s.muestreosRegistrados > 0;
+    locked = s.muestreosRegistrados > 0,
+    closed = ["FINALIZADA", "CANCELADA"].includes(s.estado);
   const states: EstadoSalida[] =
     s.estado === "PROGRAMADA"
       ? ["EN_PROGRESO", "CANCELADA"]
@@ -89,7 +90,7 @@ export default function SalidaDetailPage() {
             <>
               <Button
                 variant="outline"
-                disabled={locked}
+                disabled={locked || closed}
                 onClick={() => navigate("/salidas-campo/" + id + "/editar")}
               >
                 <Pencil size={16} />
@@ -111,6 +112,12 @@ export default function SalidaDetailPage() {
         <p className="notice">
           Esta salida tiene {s.muestreosRegistrados} muestreos registrados. Su
           planificación y asignaciones no pueden editarse ni eliminarse.
+        </p>
+      )}
+      {closed && !locked && !tecnico && (
+        <p className="notice">
+          Esta salida está cerrada y no puede editarse. Para programar otra
+          actividad, crea una nueva salida de campo.
         </p>
       )}
       <div className="detail-columns">
