@@ -28,6 +28,18 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+      - uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: ~/.m2/wrapper/dists
+          key: maven-wrapper-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/maven-wrapper.properties') }}
+      - name: Preparar Maven Wrapper (solo descarga, sin repetir tests)
+        working-directory: ${{ matrix.module }}
+        run: |
+          for attempt in 1 2 3; do
+            if MVNW_VERBOSE=true sh ./mvnw -v; then exit 0; fi
+            if [ "$attempt" = 3 ]; then exit 1; fi
+            sleep "$((attempt * 2))"
+          done
       - run: sh ./mvnw -B -ntp verify
         working-directory: ${{ matrix.module }}
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
@@ -93,6 +105,18 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+      - uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684
+        with:
+          path: ~/.m2/wrapper/dists
+          key: maven-wrapper-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/maven-wrapper.properties') }}
+      - name: Preparar Maven Wrapper para integración
+        working-directory: backend-admin
+        run: |
+          for attempt in 1 2 3; do
+            if MVNW_VERBOSE=true sh ./mvnw -v; then exit 0; fi
+            if [ "$attempt" = 3 ]; then exit 1; fi
+            sleep "$((attempt * 2))"
+          done
       - name: Configurar únicamente la base temporal
         env:
           MYSQL_CONTAINER: ${{ job.services.mysql.id }}
