@@ -17,8 +17,9 @@ import { useAuth } from "../components/AuthProvider";
 import { Button } from "../../../components/ui/button";
 import { Field } from "../../../components/shared/forms";
 import { mensajeError } from "../../../services/api";
+import { LoadingSpinner } from "../../../components/shared/feedback";
 export default function LoginPage() {
-  const { user, login, expired } = useAuth();
+  const { user, login, expired, loading } = useAuth();
   const [show, setShow] = useState(false);
   const [error, setError] = useState("");
   const {
@@ -26,6 +27,7 @@ export default function LoginPage() {
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<LoginValues>({ resolver: zodResolver(loginSchema) });
+  if (loading) return <LoadingSpinner />;
   if (user)
     return (
       <Navigate

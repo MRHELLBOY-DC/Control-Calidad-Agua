@@ -55,6 +55,53 @@ async function login() {
   fireEvent.click(screen.getByRole("button", { name: "Iniciar sesión" }));
 }
 describe("Autenticación y rutas", () => {
+  it("restaura sesión de pestaña consultando el perfil actual sin repetir login", async () => {
+    const calls = mockApi((r) => r.path === "/auth/me" ? tech : catalogos(r));
+    const deadline = Date.now() + 60000;
+    session.set("jwt-restaurado", deadline);
+    renderApp(<RoutesTest />, "/tecnico/dashboard");
+    expect(await screen.findByRole("heading", { name: "TECNICO" })).toBeInTheDocument();
+    expect(calls.map((r) => r.path)).toEqual(["/auth/me"]);
+    expect(calls[0].authorization).toBe("Bearer jwt-restaurado");
+    expect(session.expiresAt()).toBe(deadline);
+  });
+  it("limpia sesión persistida y datos privados si /me rechaza el token", async () => {
+    mockApi(() => { throw httpError(401); });
+    session.set("jwt-revocado", Date.now() + 60000);
+    const { client } = renderApp(<RoutesTest />, "/dashboard");
+    client.setQueryData(["privado"], 123);
+    expect(await screen.findByRole("button", { name: "Iniciar sesión" })).toBeInTheDocument();
+    expect(session.get()).toBeNull();
+    expect(sessionStorage.length).toBe(0);
+    expect(client.getQueryData(["privado"])).toBeUndefined();
+  });
+  it("no reinicia el tiempo de expiración al restaurar la sesión", async () => {
+    vi.useFakeTimers();
+    try {
+      mockApi(catalogos);
+      session.set("jwt-restaurado", Date.now() + 1000);
+      function Probe() { const { user } = useAuth(); return <span>{user ? "Restaurada" : "Sin sesión"}</span>; }
+      renderApp(<Probe />);
+      await act(async () => { await Promise.resolve(); });
+      expect(screen.getByText("Restaurada")).toBeInTheDocument();
+      await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+      expect(screen.getByText("Sin sesión")).toBeInTheDocument();
+      expect(session.get()).toBeNull();
+      expect(sessionStorage.length).toBe(0);
+    } finally { vi.useRealTimers(); }
+  });
+  it("no vuelve a autenticar por una respuesta tardía después de cerrar sesión", async () => {
+    let resolve: ((value: typeof user) => void) | undefined;
+    mockApi(() => new Promise<typeof user>((done) => { resolve = done; }));
+    session.set("jwt-restaurado", Date.now() + 60000);
+    renderApp(<Profile />);
+    await waitFor(() => expect(resolve).toBeTypeOf("function"));
+    fireEvent.click(screen.getByText("Salir"));
+    await act(async () => { resolve!(user); });
+    expect(screen.queryByRole("heading", { name: "ADMINISTRADOR" })).not.toBeInTheDocument();
+    expect(session.get()).toBeNull();
+    expect(sessionStorage.length).toBe(0);
+  });
   it("valida credenciales requeridas sin consultar el servidor", async () => {
     const calls = mockApi(catalogos);
     renderApp(<LoginPage />, "/login");

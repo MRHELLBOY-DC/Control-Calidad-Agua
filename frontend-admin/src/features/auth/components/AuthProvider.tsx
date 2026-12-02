@@ -4,6 +4,7 @@ import {
   useState,
   useEffect,
   useRef,
+  useCallback,
   type ReactNode,
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -15,31 +16,61 @@ interface Auth {
   login: (email: string, password: string) => Promise<void>;
   logout: () => void;
   expired: boolean;
+  loading: boolean;
 }
 const AuthContext = createContext<Auth | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<Usuario | null>(null);
   const [expired, setExpired] = useState(false);
+  const [loading, setLoading] = useState(() => Boolean(session.get()));
   const client = useQueryClient();
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const logout = () => {
+  const clearPrivateData = useCallback((isExpired: boolean) => {
     clearTimeout(timer.current);
-    session.set(null);
     void client.cancelQueries();
     client.clear();
     setUser(null);
+    setLoading(false);
+    setExpired(isExpired);
+  }, [client]);
+  const logout = () => {
+    session.set(null);
+    clearPrivateData(false);
   };
+  const scheduleExpiry = useCallback((deadline: number) => {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => session.expire(), Math.max(0, deadline - Date.now()));
+  }, []);
   useEffect(
     () =>
-      session.subscribe(() => {
-        clearTimeout(timer.current);
-        void client.cancelQueries();
-        client.clear();
-        setUser(null);
-        setExpired(true);
-      }),
-    [client],
+      session.subscribe(() => clearPrivateData(true)),
+    [clearPrivateData],
   );
+  useEffect(() => {
+    const deadline = session.expiresAt();
+    if (!session.get() || !deadline) return;
+    const version = session.generation();
+    const controller = new AbortController();
+    void get<Usuario>("/auth/me", undefined, controller.signal)
+      .then((me) => {
+        if (controller.signal.aborted || session.generation() !== version) return;
+        if (me.estado !== "ACTIVO" || deadline <= Date.now()) {
+          session.expire();
+          return;
+        }
+        setUser(me);
+        setExpired(false);
+        scheduleExpiry(deadline);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted && session.generation() === version)
+          session.expire();
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [scheduleExpiry]);
   useEffect(
     () => () => {
       clearTimeout(timer.current);
@@ -50,21 +81,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data } = await api.post<Sesion>("/auth/login", { email, password });
     await client.cancelQueries();
     client.clear();
-    session.set(data.accessToken);
+    const deadline = Date.now() + data.expiresIn * 1000;
+    session.set(data.accessToken, deadline);
+    const version = session.generation();
     try {
       const me = await get<Usuario>("/auth/me");
+      if (session.generation() !== version) return;
       if (me.estado !== "ACTIVO") throw new Error("El usuario está inactivo");
+      if (deadline <= Date.now()) throw new Error("La sesión expiró");
       setUser(me);
       setExpired(false);
-      clearTimeout(timer.current);
-      timer.current = setTimeout(() => session.expire(), data.expiresIn * 1000);
+      scheduleExpiry(deadline);
     } catch (e) {
-      session.set(null);
+      if (session.generation() === version) session.set(null);
       throw e;
     }
   }
   return (
-    <AuthContext.Provider value={{ user, login, logout, expired }}>
+    <AuthContext.Provider value={{ user, login, logout, expired, loading }}>
       {children}
     </AuthContext.Provider>
   );

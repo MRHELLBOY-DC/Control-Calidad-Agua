@@ -65,7 +65,7 @@ Mapa con marcador arrastrable y coordenadas manuales validadas. Los mapas de sal
 
 ## Archivos protegidos
 
-La carga usa multipart file en backend-admin; progreso por archivo, validación previa de MIME/extensión/tamaño, validación real definitiva en file-service. No hay credencial interna en VITE. Imágenes y videos protegidos se obtienen con Axios/Bearer y se representan mediante URL blob temporal, revocada al desmontar. Videos se descargan al solicitar Cargar video protegido antes de reproducirse; esta estrategia puede usar hasta el tamaño máximo de video en memoria y no realiza streaming Range desde el reproductor. El backend conserva su soporte Range. No se introduce token en URLs o almacenamiento persistente.
+La carga usa multipart file en backend-admin; progreso por archivo, validación previa de MIME/extensión/tamaño, validación real definitiva en file-service. No hay credencial interna en VITE. Imágenes y videos protegidos se obtienen con Axios/Bearer y se representan mediante URL blob temporal, revocada al desmontar. Videos se descargan al solicitar Cargar video protegido antes de reproducirse; esta estrategia puede usar hasta el tamaño máximo de video en memoria y no realiza streaming Range desde el reproductor. El backend conserva su soporte Range. No se introduce token en URLs multimedia ni se persisten sus blobs. La sesión JWT se conserva por pestaña según autenticacion.md.
 
 La galería de cuerpos permite seleccionar imagen principal y activar/revocar visibilidad pública de cada archivo. Evidencias solo admiten cambios en estados editables; administración tiene galería de consulta. HTTP202 de eliminación informa que el retiro fue aceptado y la eliminación física puede quedar en cola.
 

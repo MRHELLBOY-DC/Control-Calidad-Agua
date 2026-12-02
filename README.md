@@ -219,7 +219,7 @@ npm run test --workspace frontend-admin
 npm run build --workspace frontend-admin
 ```
 
-Abrir http://127.0.0.1:5173 e iniciar sesión con un usuario real. La sesión vive en memoria; una recarga exige login. La clave Google Maps de navegador se configura solo localmente y debe restringirse por origen/API; no poner secretos internos en variables VITE. En operación Docker usar admin.aquacontrol.test mediante el proxy principal y resolución local de prueba; las rutas /api llegan directamente al backend. Vite solo se utiliza para desarrollo opcional.
+Abrir http://127.0.0.1:5173 e iniciar sesión con un usuario real. La sesión se conserva al refrescar mediante sessionStorage y se revalida con /api/auth/me; expira o se elimina al cerrar sesión. La clave Google Maps de navegador se configura solo localmente y debe restringirse por origen/API; no poner secretos internos en variables VITE. En operación Docker usar admin.aquacontrol.test mediante el proxy principal y resolución local de prueba; las rutas /api llegan directamente al backend. Vite solo se utiliza para desarrollo opcional.
 
 [Instalación y decisiones](docs/frontend/frontend-admin.md) · [Rutas/contratos](docs/frontend/rutas.md) · [Componentes](docs/frontend/componentes.md) · [Sesión y seguridad](docs/frontend/autenticacion.md) · [Verificación ejecutada](docs/frontend/verificacion.md) · [Inventario](docs/frontend/archivos-etapa.md).
 
