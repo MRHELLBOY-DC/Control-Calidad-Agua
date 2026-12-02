@@ -112,9 +112,11 @@ export interface Muestreo {
 }
 export interface AccionPublicacion {
   id: number;
+  publicacionId: number;
   administradorId: number;
-  tipo: string;
+  accion: "PUBLICAR" | "EDITAR" | "RETIRAR" | "REPUBLICAR";
   fecha: string;
+  estado: "PUBLICADA" | "RETIRADA";
   titulo: string;
   articulo: string | null;
 }

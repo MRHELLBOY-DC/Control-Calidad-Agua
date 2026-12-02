@@ -158,7 +158,7 @@ function Detalle({ id }: { id: number }) {
           <li key={h.id}>
             <span className="timeline-dot" />
             <div>
-              <strong>{etiqueta(h.tipo)}</strong>
+              <strong>{etiqueta(h.accion)}</strong>
               <small>
                 {fecha(h.fecha)} · Administrador #{h.administradorId}
               </small>
