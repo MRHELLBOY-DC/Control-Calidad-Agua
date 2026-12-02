@@ -79,6 +79,9 @@ class DeploymentFailures(unittest.TestCase):
                 if file.is_file() and file.suffix in ('.sh', '.py'):
                     shutil.copyfile(file, scripts / file.name)
             (scripts / 'smoke-test.sh').write_text('#!/bin/bash\nexit 0\n')
+            nginx = repo/'infrastructure/nginx'
+            nginx.mkdir(parents=True)
+            (nginx/'nginx.conf').write_text('events {}')
             migrations = repo / 'backend-admin/src/main/resources/db/migration'
             migrations.mkdir(parents=True)
             (migrations / 'V1__fixture.sql').write_text('SELECT 1;')

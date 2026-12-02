@@ -20,3 +20,10 @@ flowchart TD
 Los volúmenes nuevos del runner no reemplazan `agua-stage2-verificacion_mysql_data` ni `agua-stage2-verificacion_water-files`. El script rechaza modelos que apunten a otros nombres. El renderizado Compose contiene secretos resueltos: permisos600, nunca subirlo como artifact. El volumen de privados y el directorio state requieren backup protegido independiente.
 
 Docker Desktop debe usar contenedores Linux. Se verificó una lectura real de un archivo del volumen mediante un bind a su Mountpoint desde otro contenedor; resultado `daemon-path-ok`.
+
+La extracción del release se ejecuta con umask077 para proteger el Compose resuelto.
+`prepare-nginx-config.py` establece permisos0755 en los directorios y0644 en los
+archivos del árbol versionado Nginx antes de recrear servicios: el usuario nginx
+puede leerlos mediante los montajes. Los archivos privados permanecen fuera de
+ese árbol. Una prueba Linux reproduce directorios0700/archivos0600 y comprueba
+la corrección conservando el modo0600 de un archivo privado vecino.

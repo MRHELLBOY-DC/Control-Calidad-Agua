@@ -54,6 +54,27 @@ class Authorization(unittest.TestCase):
 
 
 class MountPaths(unittest.TestCase):
+    @unittest.skipIf(os.name == 'nt', 'Permisos POSIX: se comprueba en CI Linux')
+    def test_nginx_config_readable_without_exposing_private_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            nginx = root/'nginx'
+            snippets = nginx/'conf.d'
+            snippets.mkdir(parents=True)
+            config = snippets/'public.conf'
+            config.write_text('server {}')
+            nginx.chmod(0o700)
+            snippets.chmod(0o700)
+            config.chmod(0o600)
+            private = root/'app.env'
+            private.write_text('test-fixture-only')
+            private.chmod(0o600)
+            subprocess.run([os.sys.executable,str(HERE/'prepare-nginx-config.py'),str(nginx)],check=True)
+            self.assertEqual(nginx.stat().st_mode & 0o777,0o755)
+            self.assertEqual(snippets.stat().st_mode & 0o777,0o755)
+            self.assertEqual(config.stat().st_mode & 0o777,0o644)
+            self.assertEqual(private.stat().st_mode & 0o777,0o600)
+
     def test_migration_fingerprint_survives_windows_linux_line_endings(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

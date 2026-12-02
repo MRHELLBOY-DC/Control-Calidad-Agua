@@ -29,6 +29,7 @@ release="$DEPLOY_ROOT/releases/$DEPLOY_SHA"
 [[ ! -e $release ]] || fail 'Release ya existe: investigar estado anterior; no sobrescribirlo.'
 mkdir -p "$release"
 git archive "$DEPLOY_SHA" | tar -x -C "$release"
+python3 "$here/prepare-nginx-config.py" "$release/infrastructure/nginx"
 export DEPLOY_MOUNT=$(docker volume inspect "${DEPLOY_VOLUME:-aquacontrol-deploy}" -f '{{.Mountpoint}}')
 export PRIVATE_MOUNT=$(docker volume inspect "${PRIVATE_VOLUME:-aquacontrol-deploy-private}" -f '{{.Mountpoint}}')
 export BACKEND_ADMIN_IMAGE="aquacontrol-backend:$DEPLOY_SHA" FILE_SERVICE_IMAGE="aquacontrol-file-service:$DEPLOY_SHA" FRONTEND_ADMIN_IMAGE="aquacontrol-admin:$DEPLOY_SHA" FRONTEND_PUBLIC_IMAGE="aquacontrol-public:$DEPLOY_SHA"
