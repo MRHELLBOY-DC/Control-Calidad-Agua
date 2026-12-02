@@ -1,0 +1,6 @@
+# Compatibilidad con comandos anteriores: ambas instancias ya están en compose.yaml.
+# Este complemento solo permite conservar el puerto del portal anterior si se desea.
+services:
+  frontend-public-1:
+    ports: !override
+      - "127.0.0.1:${FRONTEND_PUBLIC_PORT:-8092}:80"

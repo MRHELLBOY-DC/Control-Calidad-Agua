@@ -1,0 +1,73 @@
+@baseUrl = http://localhost:8080
+@adminToken = REEMPLAZAR_LOCALMENTE
+@tecnicoToken = REEMPLAZAR_LOCALMENTE
+@muestreoId = 1
+@publicacionId = 1
+@cuerpoId = 1
+@archivoId = 1
+
+### Publicar aprobado completo
+POST {{baseUrl}}/api/publicaciones
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"muestreoId":{{muestreoId}},"titulo":"Monitoreo del río","articulo":"Resultados provisionales. No certifican potabilidad."}
+
+### Editar texto
+PUT {{baseUrl}}/api/publicaciones/{{publicacionId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"titulo":"Monitoreo actualizado","articulo":null}
+
+### Retirar
+PATCH {{baseUrl}}/api/publicaciones/{{publicacionId}}/retirar
+Authorization: Bearer {{adminToken}}
+
+### Republicar
+PATCH {{baseUrl}}/api/publicaciones/{{publicacionId}}/republicar
+Authorization: Bearer {{adminToken}}
+
+### Auditoría
+GET {{baseUrl}}/api/publicaciones/{{publicacionId}}
+Authorization: Bearer {{adminToken}}
+
+### Pendientes
+GET {{baseUrl}}/api/muestreos/pendientes-publicacion
+Authorization: Bearer {{adminToken}}
+
+### Visibilidad explícita
+PATCH {{baseUrl}}/api/cuerpos-agua/{{cuerpoId}}/archivos/{{archivoId}}/visibilidad-publica
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"publico":true}
+
+### Catálogo sin autenticación
+GET {{baseUrl}}/api/public/cuerpos-agua?page=0&size=20&sort=nombre,asc
+
+### Detalle
+GET {{baseUrl}}/api/public/cuerpos-agua/{{cuerpoId}}
+
+### Historial
+GET {{baseUrl}}/api/public/cuerpos-agua/{{cuerpoId}}/historial?fechaInicio=2026-01-01&fechaFin=2026-12-31
+
+### Video autorizado
+GET {{baseUrl}}/api/public/cuerpos-agua/{{cuerpoId}}/archivos/{{archivoId}}/contenido
+Range: bytes=0-15
+
+### Reportes
+GET {{baseUrl}}/api/reportes/comunidades?fechaInicio=2026-01-01&fechaFin=2026-12-31
+Authorization: Bearer {{adminToken}}
+
+### Dashboard administrador
+GET {{baseUrl}}/api/dashboard/resumen
+Authorization: Bearer {{adminToken}}
+
+### Dashboard técnico propio
+GET {{baseUrl}}/api/tecnico/dashboard/resumen
+Authorization: Bearer {{tecnicoToken}}
+
+### OpenAPI si OPENAPI_ENABLED=true
+GET {{baseUrl}}/v3/api-docs
+Authorization: Bearer {{adminToken}}

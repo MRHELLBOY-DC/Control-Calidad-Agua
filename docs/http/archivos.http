@@ -1,0 +1,83 @@
+@baseUrl = http://localhost:8080
+@adminToken = REEMPLAZAR_JWT_ADMIN
+@tecnicoToken = REEMPLAZAR_JWT_TECNICO_PROPIETARIO
+@otroTecnicoToken = REEMPLAZAR_JWT_OTRO_TECNICO
+@cuerpoId = 1
+@muestreoId = 1
+@archivoId = 1
+
+### Ajustar IDs/tokens. El muestreo debe ser BORRADOR u OBSERVADO.
+### Cargar imagen de cuerpo (201); actualizar archivoId con el id numérico recibido
+POST {{baseUrl}}/api/cuerpos-agua/{{cuerpoId}}/archivos
+Authorization: Bearer {{adminToken}}
+Content-Type: multipart/form-data; boundary=AguaBoundary
+
+--AguaBoundary
+Content-Disposition: form-data; name="file"; filename="rio.png"
+Content-Type: image/png
+
+< ../../file-service/src/test/resources/media/agua.png
+--AguaBoundary--
+
+### Galería
+GET {{baseUrl}}/api/cuerpos-agua/{{cuerpoId}}/archivos
+Authorization: Bearer {{adminToken}}
+
+### Seleccionar principal (204, solo imagen gestionada de ese cuerpo)
+PATCH {{baseUrl}}/api/cuerpos-agua/{{cuerpoId}}/imagen-principal
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"archivoId":{{archivoId}}}
+
+### Contenido inline
+GET {{baseUrl}}/api/cuerpos-agua/{{cuerpoId}}/archivos/{{archivoId}}/contenido
+Authorization: Bearer {{adminToken}}
+
+### Descargar
+GET {{baseUrl}}/api/cuerpos-agua/{{cuerpoId}}/archivos/{{archivoId}}/contenido?descargar=true
+Authorization: Bearer {{adminToken}}
+
+### Rango de contenido (206 para intervalo válido)
+GET {{baseUrl}}/api/cuerpos-agua/{{cuerpoId}}/archivos/{{archivoId}}/contenido
+Authorization: Bearer {{adminToken}}
+Range: bytes=0-31
+
+### Subir video de evidencia (201); actualizar archivoId con el id recibido
+POST {{baseUrl}}/api/tecnico/muestreos/{{muestreoId}}/archivos
+Authorization: Bearer {{tecnicoToken}}
+Content-Type: multipart/form-data; boundary=AguaBoundary
+
+--AguaBoundary
+Content-Disposition: form-data; name="file"; filename="rio.webm"
+Content-Type: video/webm
+
+< ../../file-service/src/test/resources/media/agua.webm
+--AguaBoundary--
+
+### Evidencias del técnico
+GET {{baseUrl}}/api/tecnico/muestreos/{{muestreoId}}/archivos
+Authorization: Bearer {{tecnicoToken}}
+
+### Evidencias para administrador durante revisión
+GET {{baseUrl}}/api/muestreos/{{muestreoId}}/archivos
+Authorization: Bearer {{adminToken}}
+
+### Contenido privado de evidencia
+GET {{baseUrl}}/api/tecnico/muestreos/{{muestreoId}}/archivos/{{archivoId}}/contenido
+Authorization: Bearer {{tecnicoToken}}
+
+### Otro técnico (404)
+GET {{baseUrl}}/api/tecnico/muestreos/{{muestreoId}}/archivos/{{archivoId}}/contenido
+Authorization: Bearer {{otroTecnicoToken}}
+
+### Borrar evidencia (204/202 si editable; 409 si APROBADO/PUBLICADO)
+DELETE {{baseUrl}}/api/tecnico/muestreos/{{muestreoId}}/archivos/{{archivoId}}
+Authorization: Bearer {{tecnicoToken}}
+
+### Borrar archivo de cuerpo y retirar principal si corresponde
+DELETE {{baseUrl}}/api/cuerpos-agua/{{cuerpoId}}/archivos/{{archivoId}}
+Authorization: Bearer {{adminToken}}
+
+### La API interna de file-service solo se usa desde red interna con X-Service-Key.
+### No configurar una URL pública ni guardar la credencial de servicio en este archivo.

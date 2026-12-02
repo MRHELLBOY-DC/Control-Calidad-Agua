@@ -1,0 +1,21 @@
+{
+  "name": "control-calidad-agua",
+  "version": "0.0.1",
+  "private": true,
+  "workspaces": [
+    "frontend-admin",
+    "frontend-public"
+  ],
+  "engines": {
+    "node": "^22.13.0 || ^24.0.0 || >=26.0.0"
+  },
+  "scripts": {
+    "build": "npm run build --workspaces",
+    "lint": "npm run lint --workspaces",
+    "dev:admin": "npm run dev --workspace frontend-admin",
+    "dev:public": "npm run dev --workspace frontend-public"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.3"
+  }
+}

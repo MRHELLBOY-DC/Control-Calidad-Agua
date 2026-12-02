@@ -1,0 +1,106 @@
+@baseUrl = http://localhost:8080
+@adminToken = REEMPLAZAR_JWT_ADMIN
+@tecnicoToken = REEMPLAZAR_JWT_TECNICO_ASIGNADO
+@otroTecnicoToken = REEMPLAZAR_JWT_OTRO_TECNICO
+@salidaId = 1
+@cuerpoId = 2
+@muestreoId = 1
+
+### Obtener tokens en POST /api/auth/login con credenciales locales, sin guardarlas en este archivo.
+### Registrar BORRADOR (201); guardar el id recibido en muestreoId.
+POST {{baseUrl}}/api/tecnico/muestreos
+Authorization: Bearer {{tecnicoToken}}
+Content-Type: application/json
+
+{
+  "salidaCampoId": {{salidaId}},
+  "cuerpoAguaId": {{cuerpoId}},
+  "fechaMuestreo": "2026-12-05T10:30:00",
+  "observaciones": "Presencia de sedimentos",
+  "turbidez": {"ntu": 12.5},
+  "caudal": {"ancho": 5, "profundidadMedia": 1.5, "velocidadMedia": 0.8}
+}
+
+### Borrador sin análisis (201, otro registro; no reemplaza muestreoId salvo que se decida)
+POST {{baseUrl}}/api/tecnico/muestreos
+Authorization: Bearer {{tecnicoToken}}
+Content-Type: application/json
+
+{"salidaCampoId":{{salidaId}},"cuerpoAguaId":{{cuerpoId}},"fechaMuestreo":"2026-12-05T11:00:00"}
+
+### Listar propios; el técnico consultante siempre procede del JWT
+GET {{baseUrl}}/api/tecnico/muestreos?salidaCampoId={{salidaId}}&page=0&size=10&sort=fechaMuestreo,desc
+Authorization: Bearer {{tecnicoToken}}
+
+### Detalle propio (200)
+GET {{baseUrl}}/api/tecnico/muestreos/{{muestreoId}}
+Authorization: Bearer {{tecnicoToken}}
+
+### Detalle ajeno (404, incluso si el otro técnico está asignado a la misma salida)
+GET {{baseUrl}}/api/tecnico/muestreos/{{muestreoId}}
+Authorization: Bearer {{otroTecnicoToken}}
+
+### Muestreos propios de una salida asignada
+GET {{baseUrl}}/api/tecnico/salidas-campo/{{salidaId}}/muestreos
+Authorization: Bearer {{tecnicoToken}}
+
+### Enviar a revisión (200 con ambos análisis; 400 si incompleto)
+PATCH {{baseUrl}}/api/tecnico/muestreos/{{muestreoId}}/enviar-revision
+Authorization: Bearer {{tecnicoToken}}
+
+### Consultar como administrador
+GET {{baseUrl}}/api/muestreos/{{muestreoId}}
+Authorization: Bearer {{adminToken}}
+
+### Observar como administrador (200 solo desde PENDIENTE_REVISION)
+PATCH {{baseUrl}}/api/muestreos/{{muestreoId}}/observar
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"motivo":"Confirmar la turbidez y describir la medición"}
+
+### Corregir como técnico (200 en OBSERVADO; conservar identidad de salida/cuerpo)
+PUT {{baseUrl}}/api/tecnico/muestreos/{{muestreoId}}
+Authorization: Bearer {{tecnicoToken}}
+Content-Type: application/json
+
+{
+  "salidaCampoId": {{salidaId}},
+  "cuerpoAguaId": {{cuerpoId}},
+  "fechaMuestreo": "2026-12-05T10:30:00",
+  "observaciones": "Medición confirmada",
+  "turbidez": {"ntu": 5},
+  "caudal": {"ancho": 5, "profundidadMedia": 1.5, "velocidadMedia": 0.8}
+}
+
+### Reenviar (200)
+PATCH {{baseUrl}}/api/tecnico/muestreos/{{muestreoId}}/enviar-revision
+Authorization: Bearer {{tecnicoToken}}
+
+### Aprobar (200, no publica)
+PATCH {{baseUrl}}/api/muestreos/{{muestreoId}}/aprobar
+Authorization: Bearer {{adminToken}}
+
+### Intentar aprobar como técnico (403)
+PATCH {{baseUrl}}/api/muestreos/{{muestreoId}}/aprobar
+Authorization: Bearer {{tecnicoToken}}
+
+### Filtros administrativos
+GET {{baseUrl}}/api/muestreos?salidaCampoId={{salidaId}}&estado=APROBADO&clasificacion=LIGERAMENTE_TURBIA&fechaDesde=2026-12-05&fechaHasta=2026-12-08&page=0&size=10&sort=id,asc
+Authorization: Bearer {{adminToken}}
+
+### Historial del cuerpo
+GET {{baseUrl}}/api/cuerpos-agua/{{cuerpoId}}/muestreos
+Authorization: Bearer {{adminToken}}
+
+### Todos los muestreos de la salida
+GET {{baseUrl}}/api/salidas-campo/{{salidaId}}/muestreos
+Authorization: Bearer {{adminToken}}
+
+### Galería física de evidencias (ver archivos.http para carga multipart)
+GET {{baseUrl}}/api/tecnico/muestreos/{{muestreoId}}/archivos
+Authorization: Bearer {{tecnicoToken}}
+
+### Evidencias para revisión administrativa
+GET {{baseUrl}}/api/muestreos/{{muestreoId}}/archivos
+Authorization: Bearer {{adminToken}}

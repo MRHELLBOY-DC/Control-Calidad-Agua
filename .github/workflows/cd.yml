@@ -1,0 +1,77 @@
+name: AquaControl CD
+on:
+  workflow_run:
+    workflows: [AquaControl CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: SHA completo de main con CI exitoso
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: aquacontrol-local-deploy
+  cancel-in-progress: false
+jobs:
+  authorize:
+    if: >-
+      github.repository == 'MRHELLBOY-DC/Control-Calidad-Agua' &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch')))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      sha: ${{ steps.gate.outputs.sha }}
+      ci: ${{ steps.gate.outputs.ci }}
+    steps:
+      - name: Comprobar SHA, origen y ejecución CI confiable
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          EVENT_SHA: ${{ github.event.workflow_run.head_sha }}
+          EVENT_CI: ${{ github.event.workflow_run.id }}
+          MANUAL_SHA: ${{ inputs.sha }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          sha=$EVENT_SHA
+          if [[ $EVENT == workflow_dispatch ]]; then sha=$MANUAL_SHA; fi
+          [[ $sha =~ ^[a-f0-9]{40}$ ]]
+          api() { curl --fail --silent --show-error -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' "https://api.github.com/repos/$REPOSITORY/$1"; }
+          # Commit debe seguir perteneciendo a main; no PR/fork ni una rama arbitraria.
+          api "compare/$sha...main" | jq -e '.status=="ahead" or .status=="identical"' >/dev/null
+          ci=$EVENT_CI
+          if [[ $EVENT == workflow_dispatch ]]; then
+            ci=$(api "actions/workflows/ci.yml/runs?head_sha=$sha&status=success&per_page=100" | jq -er --arg repo "$REPOSITORY" '[.workflow_runs[] | select(.head_branch=="main" and (.event=="push" or .event=="workflow_dispatch") and .head_repository.full_name==$repo)][0].id')
+            [[ $ci =~ ^[0-9]+$ ]]
+          fi
+          api "actions/runs/$ci" | jq -e --arg sha "$sha" --arg repo "$REPOSITORY" '.conclusion=="success" and .head_sha==$sha and .head_branch=="main" and .path==".github/workflows/ci.yml" and .repository.full_name==$repo and .head_repository.full_name==$repo and (.event=="push" or .event=="workflow_dispatch")' >/dev/null
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "ci=$ci" >> "$GITHUB_OUTPUT"
+  deploy:
+    needs: authorize
+    runs-on: [self-hosted, linux, x64, aquacontrol, deploy]
+    # Crear environment local con revisores y limitarlo a main en GitHub.
+    environment: local
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0
+        with:
+          ref: ${{ needs.authorize.outputs.sha }}
+          persist-credentials: false
+          clean: true
+      - name: Desplegar exactamente el commit probado
+        env:
+          DEPLOY_SHA: ${{ needs.authorize.outputs.sha }}
+          CI_RUN_ID: ${{ needs.authorize.outputs.ci }}
+          GH_TOKEN: ${{ github.token }}
+        run: bash infrastructure/scripts/deploy.sh

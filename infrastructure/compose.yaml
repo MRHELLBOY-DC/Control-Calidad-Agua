@@ -1,0 +1,257 @@
+# Configuración canónica incluida desde docker-compose.yml en la raíz.
+x-public-runtime: &public-runtime
+  image: ${FRONTEND_PUBLIC_IMAGE:-agua-frontend-public:local}
+  restart: unless-stopped
+  networks: [frontend-network]
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+  depends_on:
+    backend-admin:
+      condition: service_healthy
+  healthcheck:
+    test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/healthz"]
+    interval: 10s
+    timeout: 3s
+    retries: 6
+    start_period: 10s
+services:
+  mysql:
+    restart: unless-stopped
+    image: mysql:8.4
+    # Instancia local sin replicacion; permite crear triggers con el usuario de la base.
+    command: ["--skip-log-bin"]
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-agua}
+      MYSQL_USER: ${MYSQL_USER:-agua_app}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Definir MYSQL_PASSWORD en .env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Definir MYSQL_ROOT_PASSWORD en .env}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - database-network
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$${MYSQL_PASSWORD}\" mysql -h 127.0.0.1 -u\"$${MYSQL_USER}\" \"$${MYSQL_DATABASE}\" -e 'SELECT 1' >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+  backend-admin:
+    restart: unless-stopped
+    image: ${BACKEND_ADMIN_IMAGE:-agua-backend-admin:local}
+    init: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    build:
+      context: ../backend-admin
+      dockerfile: Dockerfile
+    environment:
+      BACKEND_ADMIN_PORT: 8080
+      TRUSTED_PROXY_CIDRS: ${TRUSTED_PROXY_CIDRS:-127.0.0.0/8,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}
+      OPENAPI_ENABLED: ${OPENAPI_ENABLED:-false}
+      FILE_SERVICE_ENABLED: "true"
+      FILE_SERVICE_URL: ${FILE_SERVICE_URL:-http://file-service:8081}
+      FILE_SERVICE_KEY: ${FILE_SERVICE_KEY:?Definir FILE_SERVICE_KEY de al menos 32 caracteres}
+      FILE_CONNECT_TIMEOUT_MS: ${FILE_CONNECT_TIMEOUT_MS:-3000}
+      FILE_READ_TIMEOUT_MS: ${FILE_READ_TIMEOUT_MS:-60000}
+      FILE_ABANDONED_SECONDS: ${FILE_ABANDONED_SECONDS:-300}
+      FILE_RECOVERY_MS: ${FILE_RECOVERY_MS:-60000}
+      FILE_MAX_UPLOAD_SIZE: ${FILE_MAX_UPLOAD_SIZE:-100MB}
+      FILE_MAX_REQUEST_SIZE: ${FILE_MAX_REQUEST_SIZE:-101MB}
+      JWT_SECRET: ${JWT_SECRET:?Definir JWT_SECRET Base64 de al menos 32 bytes}
+      JWT_ISSUER: ${JWT_ISSUER:-control-calidad-agua}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-backend-admin}
+      JWT_TTL_SECONDS: ${JWT_TTL_SECONDS:-3600}
+      BOOTSTRAP_ADMIN_ENABLED: ${BOOTSTRAP_ADMIN_ENABLED:-false}
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+      BOOTSTRAP_ADMIN_NOMBRE: ${BOOTSTRAP_ADMIN_NOMBRE:-Administrador}
+      BOOTSTRAP_ADMIN_APELLIDO: ${BOOTSTRAP_ADMIN_APELLIDO:-Inicial}
+      DB_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-agua}?connectionTimeZone=UTC
+      DB_USERNAME: ${MYSQL_USER:-agua_app}
+      DB_PASSWORD: ${MYSQL_PASSWORD:?Definir MYSQL_PASSWORD en .env}
+    depends_on:
+      file-service:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8080/actuator/health/readiness"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+    networks:
+      - frontend-network
+      - backend-network
+      - database-network
+  file-service:
+    restart: unless-stopped
+    image: ${FILE_SERVICE_IMAGE:-agua-file-service:local}
+    init: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    build:
+      context: ../file-service
+      dockerfile: Dockerfile
+    environment:
+      FILE_SERVICE_PORT: 8081
+      FILE_STORAGE_PATH: ${FILE_STORAGE_PATH:-/app/uploads}
+      FILE_SERVICE_KEY: ${FILE_SERVICE_KEY:?Definir FILE_SERVICE_KEY de al menos 32 caracteres}
+      FILE_MAX_IMAGE_BYTES: ${FILE_MAX_IMAGE_BYTES:-10485760}
+      FILE_MAX_VIDEO_BYTES: ${FILE_MAX_VIDEO_BYTES:-104857600}
+      FILE_MAX_IMAGE_PIXELS: ${FILE_MAX_IMAGE_PIXELS:-25000000}
+      FILE_MAX_UPLOAD_SIZE: ${FILE_MAX_UPLOAD_SIZE:-100MB}
+      FILE_MAX_REQUEST_SIZE: ${FILE_MAX_REQUEST_SIZE:-101MB}
+    expose:
+      - "8081"
+    volumes:
+      - water-files:/app/uploads
+    networks:
+      - backend-network
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8081/actuator/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+  frontend-admin:
+    restart: unless-stopped
+    image: ${FRONTEND_ADMIN_IMAGE:-agua-frontend-admin:local}
+    build:
+      context: ..
+      dockerfile: frontend-admin/Dockerfile
+      secrets: [google_maps_browser_key]
+      args:
+        VITE_API_URL: /api
+        VITE_GOOGLE_MAPS_MAP_ID: ${VITE_GOOGLE_MAPS_MAP_ID:-}
+        VITE_FILE_MAX_IMAGE_BYTES: ${FILE_MAX_IMAGE_BYTES:-10485760}
+        VITE_FILE_MAX_VIDEO_BYTES: ${FILE_MAX_VIDEO_BYTES:-104857600}
+    environment:
+      ADMIN_API_UPSTREAM: http://backend-admin:8080
+      ADMIN_MAX_REQUEST_SIZE: ${FILE_MAX_REQUEST_SIZE:-101MB}
+    depends_on:
+      backend-admin:
+        condition: service_healthy
+    networks: [frontend-network]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 10s
+  frontend-public-1:
+    <<: *public-runtime
+    # Único constructor de la imagen que comparten ambas instancias.
+    build:
+      context: ..
+      dockerfile: frontend-public/Dockerfile
+      secrets: [google_maps_browser_key]
+      args:
+        VITE_API_URL: /api
+        VITE_ADMIN_URL: ${PUBLIC_ADMIN_URL:-https://admin.aquacontrol.test}
+        VITE_GOOGLE_MAPS_MAP_ID: ${VITE_GOOGLE_MAPS_MAP_ID:-}
+        VITE_COLLECTION_MAX_RECORDS: ${VITE_COLLECTION_MAX_RECORDS:-5000}
+    environment:
+      PUBLIC_API_UPSTREAM: http://backend-admin:8080
+      PUBLIC_DIAGNOSTICS: ${PUBLIC_DIAGNOSTICS:-true}
+      PUBLIC_INSTANCE_ID: frontend-public-1
+  frontend-public-2:
+    <<: *public-runtime
+    # Sin build: reutiliza exactamente la imagen construida por public-1.
+    pull_policy: never
+    depends_on:
+      backend-admin:
+        condition: service_healthy
+      frontend-public-1:
+        condition: service_healthy
+    environment:
+      PUBLIC_API_UPSTREAM: http://backend-admin:8080
+      PUBLIC_DIAGNOSTICS: ${PUBLIC_DIAGNOSTICS:-true}
+      PUBLIC_INSTANCE_ID: frontend-public-2
+  load-balancer:
+    image: nginx:1.30.8-alpine
+    restart: unless-stopped
+    user: nginx
+    entrypoint: ["nginx", "-g", "daemon off;"]
+    read_only: true
+    tmpfs: ["/tmp:mode=1777,size=32m"]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    volumes:
+      - ./nginx/load-balancer/nginx.conf:/etc/nginx/nginx.conf:ro
+    networks: [frontend-network]
+    depends_on:
+      frontend-public-1:
+        condition: service_healthy
+      frontend-public-2:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8089/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+      start_period: 5s
+  reverse-proxy:
+    image: nginx:1.30.8-alpine
+    restart: unless-stopped
+    user: nginx
+    entrypoint: ["sh", "/etc/nginx/start.sh"]
+    read_only: true
+    tmpfs: ["/tmp:mode=1777,size=32m"]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    environment:
+      PROXY_MAX_REQUEST_SIZE: ${FILE_MAX_REQUEST_SIZE:-101MB}
+      PROXY_HTTPS_PORT: ${REVERSE_PROXY_HTTPS_PORT:-443}
+    volumes:
+      - ./nginx/reverse-proxy/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/reverse-proxy/conf.d:/etc/nginx/conf.d:ro
+      - ./nginx/reverse-proxy/proxy-headers.inc:/etc/nginx/proxy-headers.inc:ro
+      - ./nginx/reverse-proxy/start.sh:/etc/nginx/start.sh:ro
+      # Solo archivos del servidor, nunca la clave de CA ni toda la carpeta certs.
+      - type: bind
+        source: ./certs/server/aquacontrol.crt
+        target: /etc/nginx/certs/aquacontrol.crt
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./certs/server/aquacontrol.key
+        target: /etc/nginx/certs/aquacontrol.key
+        read_only: true
+        bind:
+          create_host_path: false
+    ports:
+      - "127.0.0.1:${REVERSE_PROXY_HTTP_PORT:-80}:80"
+      - "127.0.0.1:${REVERSE_PROXY_HTTPS_PORT:-443}:443"
+    networks: [frontend-network]
+    depends_on:
+      backend-admin:
+        condition: service_healthy
+      frontend-admin:
+        condition: service_healthy
+      load-balancer:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8089/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+      start_period: 5s
+volumes:
+  mysql_data:
+    name: ${MYSQL_VOLUME_NAME:-${COMPOSE_PROJECT_NAME:-control-calidad-agua}_mysql_data}
+  water-files:
+    name: ${FILES_VOLUME_NAME:-${COMPOSE_PROJECT_NAME:-control-calidad-agua}_water-files}
+networks:
+  frontend-network:
+    driver: bridge
+  backend-network:
+    internal: true
+  database-network:
+    internal: true
+secrets:
+  google_maps_browser_key:
+    environment: VITE_GOOGLE_MAPS_API_KEY

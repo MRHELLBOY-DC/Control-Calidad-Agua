@@ -1,0 +1,122 @@
+name: AquaControl CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  java:
+    name: ${{ matrix.module }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [backend-admin, file-service]
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165 # v5.0.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - run: sh ./mvnw -B -ntp verify
+        working-directory: ${{ matrix.module }}
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: always()
+        with:
+          name: tests-${{ matrix.module }}
+          path: ${{ matrix.module }}/target/surefire-reports/
+          retention-days: 7
+  frontend:
+    name: ${{ matrix.workspace }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        workspace: [frontend-admin, frontend-public]
+    env:
+      VITE_API_URL: /api
+      VITE_ADMIN_URL: https://admin.aquacontrol.test
+      # CI verifica compilación; no realiza llamadas a Google Maps.
+      VITE_GOOGLE_MAPS_API_KEY: ci-placeholder-not-a-real-key
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck --workspace ${{ matrix.workspace }}
+      - run: npm run lint --workspace ${{ matrix.workspace }}
+      - run: npm run test --workspace ${{ matrix.workspace }}
+      - run: npm run build --workspace ${{ matrix.workspace }}
+  mysql:
+    name: MySQL integration (aislada)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: agua_ci
+          MYSQL_USER: agua_ci
+          MYSQL_PASSWORD: ci-disposable-password
+          MYSQL_ROOT_PASSWORD: ci-disposable-root
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -pci-disposable-root --silent"
+          --health-interval=5s --health-timeout=5s --health-retries=30
+    env:
+      DB_URL: jdbc:mysql://127.0.0.1:3306/agua_ci?connectionTimeZone=UTC&allowPublicKeyRetrieval=true&useSSL=false
+      DB_USERNAME: agua_ci
+      DB_PASSWORD: ci-disposable-password
+      BOOTSTRAP_ADMIN_ENABLED: 'false'
+      FILE_SERVICE_ENABLED: 'false'
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Configurar únicamente la base temporal
+        env:
+          MYSQL_CONTAINER: ${{ job.services.mysql.id }}
+        run: |
+          docker exec -e MYSQL_PWD=ci-disposable-root "$MYSQL_CONTAINER" mysql -uroot -e 'SET GLOBAL log_bin_trust_function_creators=1'
+          echo "JWT_SECRET=$(openssl rand -base64 48 | tr -d '\n')" >> "$GITHUB_ENV"
+      - run: sh ./mvnw -B -ntp -Pmysql-it verify
+        working-directory: backend-admin
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: mysql-integration-results
+          path: backend-admin/target/failsafe-reports/
+          retention-days: 7
+  infrastructure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0
+        with:
+          persist-credentials: false
+      - run: |
+          for script in infrastructure/scripts/*.sh infrastructure/runner/*.sh; do bash -n "$script"; done
+          python3 infrastructure/scripts/test-cicd.py
+          python3 infrastructure/scripts/test-cicd-failures.py
+      - name: Validar workflows
+        run: docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -config-file .github/actionlint.yaml -color .github/workflows/ci.yml .github/workflows/cd.yml

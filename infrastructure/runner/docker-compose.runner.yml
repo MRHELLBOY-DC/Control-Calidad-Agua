@@ -1,0 +1,42 @@
+name: aquacontrol-ci
+services:
+  github-runner:
+    image: aquacontrol-runner:2.338.2
+    build:
+      context: .
+    container_name: aquacontrol-runner
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 60s
+    env_file: .env.runner
+    environment:
+      DEPLOY_ROOT: /deploy
+      DEPLOY_PRIVATE: /private
+      DEPLOY_VOLUME: aquacontrol-deploy
+      PRIVATE_VOLUME: aquacontrol-deploy-private
+      COMPOSE_PROJECT_NAME: agua-stage2-verificacion
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - runner-data:/runner-data
+      - deploy-data:/deploy
+      - private-data:/private:ro
+    # Requiere bootstrap root para GID del socket. ENTRYPOINT baja a UID1001 antes del runner.
+    security_opt: [no-new-privileges:true]
+    networks: [runner-network]
+    healthcheck:
+      test: [CMD-SHELL, 'pgrep -f "[R]unner.Listener run" >/dev/null']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+volumes:
+  runner-data:
+    name: aquacontrol-runner-data
+  deploy-data:
+    name: aquacontrol-deploy
+    external: true
+  private-data:
+    name: aquacontrol-deploy-private
+    external: true
+networks:
+  runner-network:

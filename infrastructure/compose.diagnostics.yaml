@@ -1,0 +1,10 @@
+# Diagnóstico opcional, solo SPA y backend. Nunca MySQL/file-service/LB.
+services:
+  frontend-admin:
+    ports: ["127.0.0.1:${FRONTEND_ADMIN_PORT:-8091}:80"]
+  frontend-public-1:
+    ports: ["127.0.0.1:${FRONTEND_PUBLIC_1_PORT:-8092}:80"]
+  frontend-public-2:
+    ports: ["127.0.0.1:${FRONTEND_PUBLIC_2_PORT:-8093}:80"]
+  backend-admin:
+    ports: ["127.0.0.1:${BACKEND_ADMIN_PORT:-18088}:8080"]

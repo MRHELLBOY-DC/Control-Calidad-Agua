@@ -1,0 +1,64 @@
+# Entorno y secretos
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+*.pem
+*.key
+*.p12
+*.jks
+# Java
+**/target/
+# Node / Vite
+**/node_modules/
+**/dist/
+**/*.tsbuildinfo
+# IDE y sistema
+.idea/
+.vscode/
+*.iml
+.classpath
+.project
+.settings/
+.DS_Store
+Thumbs.db
+# Datos y temporales
+/tmp/
+/output/
+/infrastructure/data/
+/infrastructure/certs/*
+!/infrastructure/certs/config/
+!/infrastructure/certs/config/*.cnf
+*.log
+
+# Almacen local de file-service fuera de Docker
+/file-service/uploads/
+/uploads/
+
+# Utilidades Python de verificación de infraestructura
+**/__pycache__/
+*.py[cod]
+
+# Certificados locales generados (tambien fuera de la carpeta dedicada)
+*.crt
+*.cer
+*.csr
+*.srl
+
+# CI/CD local
+!infrastructure/runner/.env.runner.example
+/infrastructure/runner/.env.runner
+/infrastructure/runner/private/
+*.credentials
+
+# Capturas originales de documentación en la raíz; no publicar imágenes personales.
+/*.png
+/*.jpg
+/*.jpeg
+/*.webp
+/*.gif
+/*.bmp
+/*.tif
+/*.tiff

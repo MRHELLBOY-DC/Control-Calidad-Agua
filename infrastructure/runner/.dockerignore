@@ -1,0 +1,8 @@
+.env.runner
+.env.*
+!.env.runner.example
+private/
+*.key
+*.credentials
+_work/
+_diag/

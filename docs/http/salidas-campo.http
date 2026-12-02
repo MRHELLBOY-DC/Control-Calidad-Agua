@@ -1,0 +1,91 @@
+@baseUrl = http://localhost:8080
+@adminToken = REEMPLAZAR_TOKEN_ADMIN
+@tecnicoToken = REEMPLAZAR_TOKEN_TECNICO
+@tecnicoId = 2
+@cuerpoAguaId = 1
+@salidaId = 1
+@salidaAjenaId = 2
+
+### Obtener tokens en POST /api/auth/login con las credenciales locales; no guardarlas aquí.
+### Crear (201). Ajustar IDs a registros existentes y guardar el id de la respuesta.
+POST {{baseUrl}}/api/salidas-campo
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "descripcion": "Monitoreo de prueba",
+  "fechaInicio": "2026-12-05",
+  "fechaFin": "2026-12-08",
+  "tecnicosIds": [{{tecnicoId}}],
+  "cuerposAguaIds": [{{cuerpoAguaId}}]
+}
+
+### Filtros administrativos (200)
+GET {{baseUrl}}/api/salidas-campo?tecnicoId={{tecnicoId}}&estado=PROGRAMADA&page=0&size=10&sort=fechaInicio,asc
+Authorization: Bearer {{adminToken}}
+
+### Detalle administrativo
+GET {{baseUrl}}/api/salidas-campo/{{salidaId}}
+Authorization: Bearer {{adminToken}}
+
+### Editar antes de muestreos/cierre
+PUT {{baseUrl}}/api/salidas-campo/{{salidaId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "descripcion": "Monitoreo actualizado",
+  "fechaInicio": "2026-12-05",
+  "fechaFin": "2026-12-08",
+  "tecnicosIds": [{{tecnicoId}}],
+  "cuerposAguaIds": [{{cuerpoAguaId}}]
+}
+
+### Consultar asignadas (200)
+GET {{baseUrl}}/api/tecnico/salidas-campo?estado=PROGRAMADA&page=0&size=10
+Authorization: Bearer {{tecnicoToken}}
+
+### Detalle asignado (200 si pertenece)
+GET {{baseUrl}}/api/tecnico/salidas-campo/{{salidaId}}
+Authorization: Bearer {{tecnicoToken}}
+
+### Ajena (404); configurar una salida asignada exclusivamente a otro técnico
+GET {{baseUrl}}/api/tecnico/salidas-campo/{{salidaAjenaId}}
+Authorization: Bearer {{tecnicoToken}}
+
+### Mutación prohibida a técnico (403)
+DELETE {{baseUrl}}/api/salidas-campo/{{salidaId}}
+Authorization: Bearer {{tecnicoToken}}
+
+### Iniciar salida (200 desde PROGRAMADA)
+PATCH {{baseUrl}}/api/salidas-campo/{{salidaId}}/estado
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"estado":"EN_PROGRESO"}
+
+### Finalizar (200 desde EN_PROGRESO)
+PATCH {{baseUrl}}/api/salidas-campo/{{salidaId}}/estado
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"estado":"FINALIZADA"}
+
+### Reapertura prohibida (409)
+PATCH {{baseUrl}}/api/salidas-campo/{{salidaId}}/estado
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"estado":"PROGRAMADA"}
+
+### Eliminar exclusivamente registros de prueba sin muestreos (204)
+DELETE {{baseUrl}}/api/salidas-campo/{{salidaId}}
+Authorization: Bearer {{adminToken}}
+
+### Muestreos propios de la salida (módulo de muestreos; consultar también muestreos.http)
+GET {{baseUrl}}/api/tecnico/salidas-campo/{{salidaId}}/muestreos
+Authorization: Bearer {{tecnicoToken}}
+
+### Muestreos administrativos de la salida
+GET {{baseUrl}}/api/salidas-campo/{{salidaId}}/muestreos
+Authorization: Bearer {{adminToken}}

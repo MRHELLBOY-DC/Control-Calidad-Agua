@@ -1,0 +1,16 @@
+# Plantilla futura, no cargada por Compose. Requiere contenedores y TLS antes del despliegue.
+upstream public_frontends {
+    server frontend-public-a:80;
+    server frontend-public-b:80;
+}
+server {
+    listen 80;
+    server_name localhost;
+    location / { proxy_pass http://public_frontends; }
+    location /admin/ {
+        proxy_pass http://frontend-admin:80/;
+    }
+    # Mantener /api/ y /files/ en las rutas de los futuros controladores.
+    location /api/ { proxy_pass http://backend-admin:8080; }
+    location /files/ { proxy_pass http://file-service:8081; }
+}

@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+if ! printf '%s' "$ADMIN_API_UPSTREAM" | grep -Eq '^https?://[A-Za-z0-9._-]+(:[0-9]{1,5})?$'; then
+  echo 'ADMIN_API_UPSTREAM debe ser un origen HTTP(S) sin rutas ni credenciales.' >&2; exit 1
+fi
+if ! printf '%s' "$ADMIN_MAX_REQUEST_SIZE" | grep -Eq '^[1-9][0-9]*([kKmMgG]|[kKmMgG][bB])?$'; then
+  echo 'ADMIN_MAX_REQUEST_SIZE debe ser un tamano valido, por ejemplo 101MB.' >&2; exit 1
+fi
+# Spring expresa MB; Nginx acepta M. Conservar el mismo límite de bytes.
+ADMIN_MAX_REQUEST_SIZE=$(printf '%s' "$ADMIN_MAX_REQUEST_SIZE" | sed -E 's/([kKmMgG])[bB]$/\1/')
+export ADMIN_MAX_REQUEST_SIZE
