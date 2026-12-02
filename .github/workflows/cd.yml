@@ -51,7 +51,10 @@ jobs:
           api "compare/$sha...main" | jq -e '.status=="ahead" or .status=="identical"' >/dev/null
           ci=$EVENT_CI
           if [[ $EVENT == workflow_dispatch ]]; then
-            ci=$(api "actions/workflows/ci.yml/runs?head_sha=$sha&status=success&per_page=100" | jq -er --arg repo "$REPOSITORY" '[.workflow_runs[] | select(.head_branch=="main" and (.event=="push" or .event=="workflow_dispatch") and .head_repository.full_name==$repo)][0].id')
+            # Evitar retrasos del índice de búsqueda por head_sha/status. La lista
+            # reciente se filtra localmente por SHA exacto, éxito y origen confiable.
+            # Si el SHA no aparece entre las últimas100ejecuciones, se rechaza.
+            ci=$(api "actions/workflows/ci.yml/runs?per_page=100" | jq -er --arg sha "$sha" --arg repo "$REPOSITORY" '[.workflow_runs[] | select(.head_sha==$sha and .conclusion=="success" and .head_branch=="main" and (.event=="push" or .event=="workflow_dispatch") and .head_repository.full_name==$repo)][0].id')
             [[ $ci =~ ^[0-9]+$ ]]
           fi
           api "actions/runs/$ci" | jq -e --arg sha "$sha" --arg repo "$REPOSITORY" '.conclusion=="success" and .head_sha==$sha and .head_branch=="main" and .path==".github/workflows/ci.yml" and .repository.full_name==$repo and .head_repository.full_name==$repo and (.event=="push" or .event=="workflow_dispatch")' >/dev/null
